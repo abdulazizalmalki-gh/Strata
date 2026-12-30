@@ -75,13 +75,13 @@ if(NEMOCHONK_HIP)
   message(STATUS "strata-nemochonk: HIP ${hip_VERSION} targets = ${CMAKE_HIP_ARCHITECTURES}")
 elseif(_nc_standalone AND NOT _nc_arch_user_set)
   if(CMAKE_CUDA_COMPILER_VERSION VERSION_GREATER_EQUAL "12.8")
-    set(_nc_target_cuda_archs "75;80;86;89;90;120a")
+    set(_nc_target_cuda_archs "86")  # sm86-only fork (was 75;80;86;89;90;120a upstream)
   elseif(CMAKE_CUDA_COMPILER_VERSION VERSION_GREATER_EQUAL "12.0")
-    set(_nc_target_cuda_archs "75;80;86;89;90")
+    set(_nc_target_cuda_archs "86")  # sm86-only fork
   elseif(CMAKE_CUDA_COMPILER_VERSION VERSION_GREATER_EQUAL "11.8")
-    set(_nc_target_cuda_archs "75;80;86;89")
+    set(_nc_target_cuda_archs "86")  # sm86-only fork
   else()
-    set(_nc_target_cuda_archs "75;80;86")
+    set(_nc_target_cuda_archs "86")  # sm86-only fork
   endif()
   message(STATUS "strata-nemochonk: CUDA ${CMAKE_CUDA_COMPILER_VERSION} auto multi-SM architectures = ${_nc_target_cuda_archs}")
 else()
