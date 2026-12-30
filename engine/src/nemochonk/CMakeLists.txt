@@ -59,7 +59,7 @@ if(NEMOCHONK_HIP)
 elseif(_nc_standalone)
   if(NOT _nc_arch_user_set)
     # Seed with baseline sm_75..89 before enable_language(CUDA), then upgrade to full version-matched list below
-    set(CMAKE_CUDA_ARCHITECTURES "75;80;86;89" CACHE STRING "CUDA SM architectures")
+    set(CMAKE_CUDA_ARCHITECTURES "86" CACHE STRING "CUDA SM architectures")  # sm86-only fork
   endif()
   enable_language(CUDA)
 endif()

@@ -18,9 +18,14 @@ macro(strata_cuda_toolchain)
   # #4023: the default below has to be set BEFORE enable_language(CUDA): since CMake 3.18 that call fills an unset
   # CMAKE_CUDA_ARCHITECTURES with nvcc's own default (sm_75 for CUDA 13), so a test after it never saw "undefined" and
   # a build with no option was an sm_75 build.  -DCMAKE_CUDA_ARCHITECTURES and the CUDAARCHS environment variable win.
+  # sm86-only slice (abdulazizalmalki-gh/Strata, branch sm86-only): this fork targets NVIDIA sm_86 (RTX 30)
+  # exclusively. The default below is 86, and the guard in strata_cuda_toolchain() refuses any other
+  # architecture (including native/all lists and a stray CUDAARCHS), so a configure can never silently
+  # produce a multi-arch or wrong-arch fatbin. Upstream (Niko1221/Strata) supports sm_75..sm_121;
+  # use upstream if you need another card.
   set(_strata_cuda_arch_defaulted OFF)
   if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES AND NOT DEFINED ENV{CUDAARCHS})
-    set(CMAKE_CUDA_ARCHITECTURES 120 CACHE STRING "CUDA architectures")
+    set(CMAKE_CUDA_ARCHITECTURES 86 CACHE STRING "CUDA architectures")
     set(_strata_cuda_arch_defaulted ON)
   endif()
   enable_language(CUDA)
@@ -30,12 +35,21 @@ macro(strata_cuda_toolchain)
   option(STRATA_EXPERIMENTAL_SM60 "community build for GPUs below compute capability 7.5: Pascal sm_60, Volta sm_70 (#236)" OFF)
   option(STRATA_BW_Q4_BUILD "opt-in Blackwell sm_120a-real build additions for STRATA_BW_Q4=1 (default OFF)" OFF)
   if(_strata_cuda_arch_defaulted)
-    # a recommendation, not a refusal: the release engine is built for 75;86;89;120, a hand build names its card
-    message(WARNING "Strata: CMAKE_CUDA_ARCHITECTURES was not set, so this build is for ${CMAKE_CUDA_ARCHITECTURES} only (sm_120 = RTX 50). For another "
-                    "card pass it: -DCMAKE_CUDA_ARCHITECTURES=native (the GPUs in this PC), 75 (RTX 20), 86 (RTX 30), "
-                    "89 (RTX 40), or a list like \"86;120\".")
+    message(STATUS "Strata (sm86-only fork): CMAKE_CUDA_ARCHITECTURES was not set, defaulting to sm_86 (RTX 30) only.")
   endif()
-  set(_strata_cuda_below75 OFF)   # an architecture below sm_75 in the list (only with STRATA_EXPERIMENTAL_SM60): tests of sm_75+ device code are not built
+  # sm86-only guard: every entry must reduce to exactly 86. `-real`/`-virtual` suffixes (e.g. 86-real,
+  # 86-virtual for PTX) and an `a` suffix are normalised away first, so 86a collapses to 86; `native`,
+  # `all` and `all-major` never reduce to a number and are refused, as is any bare arch other than 86.
+  set(_strata_cuda_below75 OFF)   # kept for the test-registration code below: always OFF in this fork
+  foreach(_a IN LISTS CMAKE_CUDA_ARCHITECTURES)
+    string(REGEX REPLACE "(a|-.*$)" "" _base "${_a}")     # 86-real / 86a-real / 86-virtual are still 86
+    if(NOT _base STREQUAL "86")
+      message(FATAL_ERROR
+        "Strata sm86-only fork: CMAKE_CUDA_ARCHITECTURES is '${CMAKE_CUDA_ARCHITECTURES}' -- this fork builds "
+        "for NVIDIA sm_86 (RTX 30) only. Reconfigure with -DCMAKE_CUDA_ARCHITECTURES=86 "
+        "(and no CUDAARCHS, or CUDAARCHS=86). For any other GPU use upstream Niko1221/Strata.")
+    endif()
+  endforeach()
   foreach(_a IN LISTS CMAKE_CUDA_ARCHITECTURES)
     string(REGEX REPLACE "(a|-.*$)" "" _base "${_a}")     # 120-real / 120a-real / 120-virtual are still 120
     if(_base MATCHES "^[0-9]+$" AND _base LESS 75)

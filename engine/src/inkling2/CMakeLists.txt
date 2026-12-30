@@ -202,13 +202,13 @@ if(STRATA_ENABLE_CUDA AND NOT STRATA_HIP_GFX906)
     if(DEFINED CMAKE_CUDA_ARCHITECTURES AND NOT "${CMAKE_CUDA_ARCHITECTURES}" STREQUAL "")
       set(STRATA_INK_CUDA_ARCHS "${CMAKE_CUDA_ARCHITECTURES}")
     elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|ARM64|arm64)$")
-      set(STRATA_INK_CUDA_ARCHS "121")
+      set(STRATA_INK_CUDA_ARCHS "86")  # sm86-only fork
     elseif(CUDAToolkit_VERSION VERSION_GREATER_EQUAL "13.0")
-      set(STRATA_INK_CUDA_ARCHS "75;80;86;89;120")
+      set(STRATA_INK_CUDA_ARCHS "86")  # sm86-only fork
     elseif(CUDAToolkit_VERSION VERSION_GREATER_EQUAL "12.8")
-      set(STRATA_INK_CUDA_ARCHS "60;61;70;75;80;86;89;120")
+      set(STRATA_INK_CUDA_ARCHS "86")  # sm86-only fork
     else()
-      set(STRATA_INK_CUDA_ARCHS "60;61;70;75;80;86;89")
+      set(STRATA_INK_CUDA_ARCHS "86")  # sm86-only fork
     endif()
   endif()
   add_library(strata_inkling_ep_cuda STATIC

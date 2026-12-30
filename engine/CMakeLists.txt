@@ -6,6 +6,9 @@
 # one in metal/.  CMakePresets.json has the CPU check preset (`cmake --preset cpu-check`) and the compile-only
 # backend presets used by tools/check and the CI workflows; the release scripts in packaging/ pass their own flags.
 #
+# sm86-only fork (abdulazizalmalki-gh/Strata, branch sm86-only): CUDA builds target NVIDIA sm_86 (RTX 30) ONLY --
+# cmake/backends/cuda.cmake defaults CMAKE_CUDA_ARCHITECTURES to 86 and refuses any other architecture, and the
+# cuda-compile preset pins 86-real;86-virtual. Upstream supports sm_75..sm_121; CPU-only builds (cpu-check) are unaffected.
 # The CUDA kernels need sm_80 or newer (tf32 mma, bf16 math) and the guard below refuses anything older: silently
 # building for a pre-Ampere arch would produce a binary that runs and is wrong about its own performance, which is
 # the worst of both outcomes.

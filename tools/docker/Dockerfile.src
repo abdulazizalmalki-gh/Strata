@@ -7,7 +7,7 @@
 # This is not the ready-made image's Dockerfile, so it is named with -f; the build then reads its ignore list from
 # tools/docker/Dockerfile.src.dockerignore.
 #
-#   docker build -t strata:src --build-arg STRATA_COMMIT=$(git rev-parse HEAD) -f tools/docker/Dockerfile.src .   # RTX 20/30/40/50 (~25 min)
+#   docker build -t strata:src --build-arg STRATA_COMMIT=$(git rev-parse HEAD) -f tools/docker/Dockerfile.src .   # RTX 30 / sm_86 only (sm86-only fork)
 #   docker build -t strata:src --build-arg STRATA_COMMIT=$(git rev-parse HEAD) -f tools/docker/Dockerfile.src --build-arg CUDA_ARCHITECTURES=86 .
 #              # one card only (faster); 86 = RTX 30, 89 = RTX 40, 120 = RTX 50
 #   docker build -t strata:src-cuda12 --build-arg STRATA_COMMIT=$(git rev-parse HEAD) -f tools/docker/Dockerfile.src \
@@ -36,7 +36,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY . .
-ARG CUDA_ARCHITECTURES="75;80;86;89;120"
+ARG CUDA_ARCHITECTURES="86"
 ARG BUILD_VISION=1
 ARG BUILD_HY4=1
 ARG BUILD_INKLING=1
