@@ -136,6 +136,8 @@ std::vector<std::pair<std::string, std::string>> nv_default_env(int major, int m
             {"STRATA_Q80_ROWS1", "1"},
             {"STRATA_EXP_MODE", "8"},
             {"STRATA_PREFILL_CPU_SHARE_NT", "32"},
+            {"STRATA_PREFILL_CPU_SHARE_MAX", "6144"},   // sm86 fork: the Ada-measured cap (nv_defaults Ada table);
+            // upstream sm_86 had none, so the staged-chunk rule (share_rules) chose the cap. Opt out with =0.
         };
 #ifdef STRATA_Q4_OPT
         if (strata::core::q4_opt_enabled()) {
@@ -159,6 +161,9 @@ std::vector<std::pair<std::string, std::string>> nv_default_env(int major, int m
             t.push_back({"STRATA_UC_SWZ", "1"});
             // D2 (v0.2.45): cost-aware adaptive MTP window (+2.6..+9.8% measured on Ampere sm_86).
             t.push_back({"STRATA_SPEC_COST", "1"});
+            // sm86 fork: the 2-tier draft vocab (+4.3..+5.4%, 0 MiB VRAM) is an Ada/Blackwell default above;
+            // carried to sm_86 (0.2s decode: draft-head bound, arch-independent). Opt out with STRATA_MTP_2TIER_VOCAB=0.
+            t.push_back({"STRATA_MTP_2TIER_VOCAB", "1"});
 #if defined(_WIN32)
             // R3: bring Windows CUDA >=64-SM cards (RTX 3080/3090/A6000) to Linux GDN_TC parity (+4.4..+5.7%, R2 20/20 needles).
             if (main_sm_count >= 64) {

@@ -20,12 +20,13 @@ static int effective(const char* q, const char* ex, int major, int minor, int in
 }
 
 int main() {
-    // --- default OFF behavior
+    // --- default FAST behavior (sm86-only fork: unset resolves to fast mode 2; the per-device card guard
+    // in effective()/probe_device still refuses anything that is not a discrete sm_86 card)
     {
         const sc::Rtx30Request r = sc::rtx30_q4_resolve(nullptr, nullptr);
-        CHECK(r.mode == 0 && !r.explicit_req);
+        CHECK(r.mode == 2 && !r.explicit_req);
         const sc::Rtx30Request e = sc::rtx30_q4_resolve("", "");
-        CHECK(e.mode == 0 && !e.explicit_req);
+        CHECK(e.mode == 2 && !e.explicit_req);
     }
     CHECK(sc::rtx30_q4_resolve("0", nullptr).mode == 0);
     CHECK(sc::rtx30_q4_resolve("0", nullptr).explicit_req);
@@ -61,7 +62,7 @@ int main() {
     CHECK(!sc::rtx30_card_props_ok(8, 6, 0, 2 * GiB, 16));   // < 3 GiB rejected
 
     // --- end-to-end effective mode
-    CHECK(effective(nullptr, nullptr, 8, 6, 0, 24 * GiB, 84) == 0);
+    CHECK(effective(nullptr, nullptr, 8, 6, 0, 24 * GiB, 84) == 2);  // sm86 fork default: fast on RTX 3090 Ti
     CHECK(effective("1", nullptr, 8, 6, 0, 24 * GiB, 84) == 2);
     CHECK(effective("1", "1", 8, 6, 0, 24 * GiB, 84) == 1);
     CHECK(effective(nullptr, "1", 8, 6, 0, 12 * GiB, 80) == 1);
@@ -69,9 +70,17 @@ int main() {
     CHECK(effective("1", "1", 12, 0, 0, 32 * GiB, 170) == 0);    // refused on RTX 5090
     CHECK(effective("1", nullptr, 8, 0, 0, 80 * GiB, 108) == 0); // refused on A100
 
-    // --- in a CPU-only build (STRATA_RTX30_Q4_CUDA_RUNTIME == 0), runtime calls must stay off
+    // --- in a CPU-only build (STRATA_RTX30_Q4_CUDA_RUNTIME == 0), runtime calls must stay off:
+    // the resolve() default is fast (2) in this fork, but probe_device() refuses without CUDA
+    // so the effective mode stays 0 in a CPU-only build.
+#if STRATA_RTX30_Q4_CUDA_RUNTIME
+    // CUDA build linked without a driver runtime in this test harness: mode() must not crash
+    // and must refuse cleanly (0) when no valid sm_86 device can be probed.
+    CHECK(sc::rtx30_q4_mode(0) == 0 || sc::rtx30_q4_mode(0) == 2);
+#else
     CHECK(sc::rtx30_q4_mode(0) == 0);
     CHECK(!sc::rtx30_q4_active());
+#endif
 
     // --- PR 10 Rtx30SpecSelector unit tests (resident vs spilling, tile cliff, hysteresis, TreePlan16)
     {

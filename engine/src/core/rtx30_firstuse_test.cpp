@@ -24,7 +24,7 @@ int main() {
     using namespace strata::core;
 
     // Default OFF: zero behavior change when STRATA_RTX30_Q4 and _EXACT are unset or 0.
-    check(!rtx30_want_lazy_modules_from(true, nullptr, nullptr, nullptr, nullptr), "unset stays off");
+    check(rtx30_want_lazy_modules_from(true, nullptr, nullptr, nullptr, nullptr), "unset enables LAZY in sm86 fork (fast default)");
     check(!rtx30_want_lazy_modules_from(true, "0", nullptr, nullptr, nullptr), "q4=0 stays off");
     check(!rtx30_want_lazy_modules_from(true, "0", "1", nullptr, nullptr), "q4=0 overrides exact=1");
 

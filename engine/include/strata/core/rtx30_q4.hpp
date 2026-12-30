@@ -4,14 +4,19 @@
 // include/strata/core/rtx30_q4.hpp - Per-device NVIDIA Ampere consumer/workstation (sm_86: RTX 30 / RTX A-series)
 // switch for Qwen4-35B-A3B optimizations.
 //
-// Everything gated on STRATA_RTX30_Q4 is OFF by default so all other cards and default runs execute the unchanged
-// stock path with zero overhead:
-//   STRATA_RTX30_Q4 unset / 0       off: stock path (zero behavior change, zero stderr output)
-//   STRATA_RTX30_Q4=1               fast mode on validated sm_86 CUDA GPUs (opt-in; lossy/fast paths allowed)
+// Everything gated on STRATA_RTX30_Q4 is ON by default in fast mode on validated sm_86 CUDA GPUs (this is the
+// sm86-only fork: every CUDA device it can run on is sm_86, so the upstream opt-in default would leave the whole
+// measured RTX 30 stack — exact features plus fast Tier-1/Tier-2 paths — dark). The per-device card guard still
+// refuses anything that is not a discrete sm_86 card, and non-CUDA builds still run stock:
+//   STRATA_RTX30_Q4 unset             fast mode on validated sm_86 CUDA GPUs (default in this fork)
+//   STRATA_RTX30_Q4=1               fast mode on validated sm_86 CUDA GPUs (lossy/fast paths allowed)
 //   STRATA_RTX30_Q4=1 +
 //     STRATA_RTX30_Q4_EXACT=1       exact mode on validated sm_86 CUDA GPUs (greedy temp=0 bit-identical to stock)
 //   STRATA_RTX30_Q4_EXACT=1 alone   exact mode on validated sm_86 CUDA GPUs
-//   STRATA_RTX30_Q4=0 + _EXACT=1    off (STRATA_RTX30_Q4=0 is the master off switch)
+//   STRATA_RTX30_Q4=0               off: stock path (master off switch; also wins over _EXACT=1)
+//   STRATA_RTX30_Q4_EXACT=0 alone   off (STRATA_RTX30_Q4_EXACT=0 is the exact-mode off switch:
+//                                     unset means fast in this fork, so the EXACT=0-only form turns it off too)
+// Upstream (Niko1221/Strata) keeps the unset=off default; use upstream for a stock-default build.
 //
 // Multi-GPU safety: every device is checked independently by (major == 8 && minor == 6, discrete, mp_count >= 14,
 // totalGlobalMem >= 3 GiB). Non-sm_86 GPUs (sm_80 A100/A30, sm_89 RTX 40, sm_120 RTX 50, sm_75 Turing, etc.) and
@@ -79,8 +84,8 @@ inline Rtx30Request rtx30_q4_resolve(const char* q, const char* ex) {
         if (!rtx30_q4_env_truthy(q)) return {0, true};                           // =0: master off
         return {(ex_set && rtx30_q4_env_truthy(ex)) ? 1 : 2, true};              // =1: fast, + EXACT=1: exact
     }
-    if (ex_set) return {rtx30_q4_env_truthy(ex) ? 1 : 0, true};                  // EXACT=1 alone: exact
-    return {0, false};                                                           // unset: OFF by default
+    if (ex_set) return {rtx30_q4_env_truthy(ex) ? 1 : 0, true};                  // EXACT=1 alone: exact; =0 alone: off
+    return {2, false};                                                           // unset: fast by default in this fork
 }
 
 inline Rtx30Request rtx30_q4_request() {

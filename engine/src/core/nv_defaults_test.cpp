@@ -380,6 +380,10 @@ int main() {
         CHECK(find(a, "STRATA_PF_FUSE_INJECT") && *find(a, "STRATA_PF_FUSE_INJECT") == "1");
         CHECK(find(a, "STRATA_SPEC_COST") && *find(a, "STRATA_SPEC_COST") == "1");
         CHECK(!find(b, "STRATA_PF_FUSE_COMBINE_WRITE") && !find(b, "STRATA_PF_FUSE_INJECT") && !find(b, "STRATA_SPEC_COST"));
+        // sm86 fork additions to the sm_86 table (Ada-measured set carried over; opt out with =0):
+        CHECK(find(a, "STRATA_PREFILL_CPU_SHARE_MAX") && *find(a, "STRATA_PREFILL_CPU_SHARE_MAX") == "6144");
+        CHECK(find(a, "STRATA_MTP_2TIER_VOCAB") && *find(a, "STRATA_MTP_2TIER_VOCAB") == "1");
+        CHECK(!find(b, "STRATA_MTP_2TIER_VOCAB"));
 #if defined(_WIN32)
         const auto a82 = nv_default_env(8, 6, false, 24ull << 30, 12080, true, 82);
         const auto a28 = nv_default_env(8, 6, false, 12ull << 30, 12080, true, 28);
