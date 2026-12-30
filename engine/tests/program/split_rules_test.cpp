@@ -99,8 +99,8 @@ int main() {
         CHECK(link_miss_scale({-1.0, -1.0})[1] == 1.0);
         // BW-MG: PCIe 4.0 x2 (3.6 GB/s) beside x8 (14.1 GB/s) is a gap of 3.92: scaled by default in this fork
         // (kLinkScaleMin=2.0; upstream 4.0 left it unscaled), and from STRATA_SPLIT_LINK_MIN=3 either way
-        const std::vector<double> x2x8 = link_miss_scale({3.6, 14.1});
-        CHECK(x2x8[0] == 1.0 && x2x8[1] > 3.91 && x2x8[1] < 3.92);  // 14.1/3.6 = 3.9167
+        const std::vector<double> x2x8 = link_miss_scale({3.6, 14.1});   // slow card first: its scale is at [0]
+        CHECK(x2x8[0] > 3.91 && x2x8[0] < 3.92 && x2x8[1] == 1.0);  // 14.1/3.6 = 3.9167
         const std::vector<double> x2x8s = link_miss_scale({14.1, 3.6}, 3.0);
         CHECK(x2x8s[0] == 1.0 && x2x8s[1] > 3.9 && x2x8s[1] < 3.93);
         // the variable's text: unset / empty / not a number / below 1 keep the default
