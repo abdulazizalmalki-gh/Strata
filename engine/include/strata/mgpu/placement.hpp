@@ -118,7 +118,7 @@ Placement plan_experts(const PlanInput& in);
 // ------------------------------------------------------------------------------------------------------------------ layers
 
 // The layer split's cost model of generate.cpp (`--layer-split auto`, 0.33 ms per layer at 84 SMs x 2.617 GHz, 190 ms per unit of routed mass
-// no cache holds, per-stage link scale from 4x gap, coverage curve 1 - (1 - f)^3) as a pure function over contiguous layer ranges.
+// no cache holds, per-stage link scale from a 2x gap in this fork (upstream 4x), coverage curve 1 - (1 - f)^3) as a pure function over contiguous layer ranges.
 struct LayerCosts {
     ExpertGeom geom;                        // for the caches' contents: which pairs a stage's cache can hold
     RankedPairs hot;
@@ -127,7 +127,7 @@ struct LayerCosts {
     double layer_ms_ref = 0.33, ref_speed = 84.0 * 2.617;   // fitted on the 5080 + 3090 rig: ms per layer at SMs x GHz = ref_speed
     double miss_ms = 190.0;                 // ms per unit of routed mass no cache holds (the CPU pool in decode, the PCIe stream in prompts)
     double cover_b = 3.0;                   // the coverage curve of the fit: mass of a held prefix of fraction f = 1 - (1 - f)^b
-    double link_scale_min = 4.0;            // gap between the fastest and a stage's host link from which its miss term scales
+    double link_scale_min = 2.0;            // sm86 fork (was 4.0, split_rules::kLinkScaleMin): gap from which its miss term scales
     uint64_t handoff_bytes = 0;             // activation bytes crossing a stage border per window; priced only when price_handoff
     bool price_handoff = false;
 };

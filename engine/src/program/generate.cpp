@@ -9295,13 +9295,13 @@ int main(int argc, char** argv) {
             std::string bursts;
             link_gbps[(size_t) i] = native_pack ? probe_pcie_h2d_gbps(&bursts) : -1.0;
         }
-        // #2007: relative to the fastest stage's link and only from a 4x gap on (split_rules::link_miss_scale): a
-        // symmetric rig, or a moderate gap, keeps the fitted formula.  STRATA_SPLIT_LINK_ABS=1: 0.1.41's 20 GB/s rule.
+        // #2007: relative to the fastest stage's link and only from a 2x gap on in this fork (split_rules::link_miss_scale,
+        // kLinkScaleMin=2.0; upstream 4x): a symmetric rig keeps the fitted formula.  STRATA_SPLIT_LINK_ABS=1: 0.1.41's 20 GB/s rule.
         // STRATA_SPLIT_UNIFORM=1: no per-link scaling at all (the pre-0.1.41 uniform miss cost), for A/B on links
         // where any scaling moves auto off the balanced placement.
         static const bool link_abs = [] { const char* v = ::strata::program::RuntimeConfig::value("STRATA_SPLIT_LINK_ABS"); return v && v[0] == '1'; }();
         static const bool split_uniform = [] { const char* v = ::strata::program::RuntimeConfig::value("STRATA_SPLIT_UNIFORM"); return v && v[0] == '1'; }();
-        // STRATA_SPLIT_LINK_MIN=r (BW-MG, opt-in): the gap from which the scale applies, 4 unless set (a x8 beside a x2 slot is a gap of 3.9: unscaled by default)
+        // STRATA_SPLIT_LINK_MIN=r (BW-MG, opt-in): the gap from which the scale applies, 2 unless set in this fork (upstream 4; a x8 beside a x2 slot is a gap of 3.9: scaled here, unscaled upstream)
         static const double link_min = strata::program::split_rules::link_scale_min_resolve(::strata::program::RuntimeConfig::value("STRATA_SPLIT_LINK_MIN"));
         std::vector<double> link_scale = strata::program::split_rules::link_miss_scale(link_gbps, link_min);
         for (int i = 0; i < ns; ++i) {
@@ -9924,11 +9924,21 @@ int main(int argc, char** argv) {
         }
         // G2 (#8107, #9166): rank feasible placements by (1) max experts held -> (2) >=512 MiB free on fullest card ->
         // (3) fastest bottleneck stage (layers x layer_ms). Default ON (STRATA_SPLIT_BY_HELD=0 reverts to legacy heuristic).
+        // sm86 fork: STRATA_SPLIT_HOLD_PCT=r widens (1) to a near-tie band of r% of the max held (default 2; 0 = exact
+        // upstream ranking), so a placement predicted several % faster per window is not outranked by <2% more pairs.
         {
             const char* bh_env = ::strata::program::RuntimeConfig::value("STRATA_SPLIT_BY_HELD");
             const bool by_held_on = (bh_env == nullptr || bh_env[0] == '\0' || bh_env[0] != '0');
+            double hold_pct = 2.0;
+            if (const char* hp = ::strata::program::RuntimeConfig::value("STRATA_SPLIT_HOLD_PCT")) {
+                char* endp = nullptr;
+                const double v = std::strtod(hp, &endp);
+                if (endp != hp && v >= 0.0) hold_pct = v;
+            }
             if (!held_cands.empty()) {
-                const size_t hi = strata::program::split_rules::pick_by_experts_held(held_cands);
+                const size_t hi = strata::program::split_rules::pick_by_experts_held(held_cands,
+                                                                                       strata::program::split_rules::kSplitHeadroomBytes,
+                                                                                       hold_pct);
                 const auto& hc = held_cands[hi];
                 auto fmt_cuts = [](const std::vector<int64_t>& v) {
                     std::string s;

@@ -163,25 +163,36 @@ struct ExpertsHeldCandidate {
 };
 
 /// Ranks startable layer-split candidates by:
-///   1. maximum total experts held (`held`),
+///   1. maximum total experts held (`held`), within a near-tie band (sm86 fork, see below),
 ///   2. leaving at least `min_free_bytes` (default 512 MiB) free on the fullest card (if none at max `held` reaches
 ///      that floor, maximizes `min_spare`),
 ///   3. smallest slowest stage (`stage_max_ms`),
 ///   4. lowest `window_ms`.
 /// Returns 0 when `c` is empty.
+///
+/// sm86 fork near-tie band: upstream ranked by exact max held, so a placement holding 287 more pairs
+/// (1.4%) outranked one predicted 8% faster per decode window whenever the cards' links differ (measured
+/// on 2x RTX 3090, x16 + x4 riser: K=23 held 20,789 vs K=29's 20,502; K=29 measured +15% prefill,
+/// +15% decode-cold). Candidates within `near_pct` of the max held (default 2%, i.e. ~490 pairs at 24,576)
+/// are treated as tied on held and fall through to the headroom/bottleneck/window ranking. `near_pct <= 0`
+/// (STRATA_SPLIT_HOLD_PCT=0) restores the exact upstream ranking. Symmetric rigs: held differences across
+/// placements are usually larger than the band at the optimum, and window_ms still decides inside it.
 inline size_t pick_by_experts_held(const std::vector<ExpertsHeldCandidate>& c,
-                                   int64_t min_free_bytes = kSplitHeadroomBytes) {
+                                   int64_t min_free_bytes = kSplitHeadroomBytes,
+                                   double near_pct = 2.0) {
     if (c.empty()) return 0;
     int64_t max_held = c[0].held;
     for (size_t i = 1; i < c.size(); ++i)
         if (c[i].held > max_held) max_held = c[i].held;
+    const int64_t band = near_pct > 0.0 ? (int64_t) (max_held * near_pct / 100.0) : 0;
+    const int64_t held_floor = max_held - band;
     bool any_headroom = false;
     for (const auto& x : c)
-        if (x.held == max_held && x.min_spare >= min_free_bytes) { any_headroom = true; break; }
+        if (x.held >= held_floor && x.min_spare >= min_free_bytes) { any_headroom = true; break; }
     size_t best = SIZE_MAX;
     constexpr double kEps = 1e-6;
     for (size_t i = 0; i < c.size(); ++i) {
-        if (c[i].held != max_held) continue;
+        if (c[i].held < held_floor) continue;
         if (any_headroom && c[i].min_spare < min_free_bytes) continue;
         if (best == SIZE_MAX) { best = i; continue; }
         if (!any_headroom && c[i].min_spare != c[best].min_spare) {
@@ -203,7 +214,11 @@ inline size_t pick_by_experts_held(const std::vector<ExpertsHeldCandidate>& c,
 // its link speed) and applies only from kLinkScaleMin on (a narrow riser or a chipset x1/x4 slot against an x16 one);
 // below that the probe's noise and the formula's fit are the larger effects.
 
-constexpr double kLinkScaleMin = 4.0;
+constexpr double kLinkScaleMin = 2.0;   // sm86 fork: 4.0 -> 2.0. A PCIe 4.0 x16 (13.1 GB/s probed) beside a PCIe 3.0
+// x4 riser (3.3 GB/s) is a gap of 3.97 -- just under the old 4.0 step, so the slow stage's misses priced at x1.00
+// and auto put 25 layers on the x4 card (measured on 2x RTX 3090, IQ3_S-abl: prefill 1,276 tok/s vs 1,627 single).
+// At 2.0 the scale engages (x3.94) and the search's decode prediction prefers the balanced boundary. Symmetric
+// rigs are unaffected (ratio 1.0). STRATA_SPLIT_LINK_MIN overrides (upstream default 4.0).
 
 /// STRATA_SPLIT_LINK_MIN (BW-MG, opt-in): the gap (the fastest stage's link / this stage's) from which the miss term is scaled; unset, empty or anything that is not a number >= 1 keeps kLinkScaleMin.
 /// 2x RTX 5090 on a PCIe 4.0 x8 + x2 board (14.1 and 3.6 GB/s probed, a gap of 3.92): auto K=24 reads a 4K prompt in 5,950 ms against 4,270 on the x8 card alone; with the gap read as 3 the split

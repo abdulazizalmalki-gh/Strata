@@ -84,16 +84,23 @@ int main() {
         // two equal cards on gen3 x16 (2x Tesla T10, P100s): the fitted formula, whatever the link speed
         const std::vector<double> eq = link_miss_scale({12.0, 12.0});
         CHECK(eq[0] == 1.0 && eq[1] == 1.0);
-        // a moderate gap (x8 beside x16, or the probe's noise): no scale
+        // a small gap (11.4 beside 5.9 is 1.93x, under the fork's 2.0 step): no scale
         const std::vector<double> mod = link_miss_scale({11.4, 5.9});
         CHECK(mod[0] == 1.0 && mod[1] == 1.0);
+        // sm86 fork default (kLinkScaleMin=2.0): 2x RTX 3090, x16 (13.1 GB/s) beside x4 riser (3.3 GB/s),
+        // gap 3.97 -- unscaled at upstream's 4.0, scaled here. STRATA_SPLIT_LINK_MIN=4 restores upstream.
+        const std::vector<double> gap397 = link_miss_scale({13.1, 3.3});
+        CHECK(gap397[0] == 1.0 && gap397[1] > 3.9 && gap397[1] < 4.0);
+        const std::vector<double> gap397u = link_miss_scale({13.1, 3.3}, 4.0);
+        CHECK(gap397u[0] == 1.0 && gap397u[1] == 1.0);
         // a 4x gap and more scales by the ratio, capped at 64; unprobed stages stay 1
         const std::vector<double> big = link_miss_scale({26.0, 6.0, 0.2, -1.0});
         CHECK(big[0] == 1.0 && big[1] > 4.3 && big[1] < 4.4 && big[2] == 64.0 && big[3] == 1.0);
         CHECK(link_miss_scale({-1.0, -1.0})[1] == 1.0);
-        // BW-MG: PCIe 4.0 x2 (3.6 GB/s) beside x8 (14.1 GB/s) is a gap of 3.92: unscaled by default, scaled from STRATA_SPLIT_LINK_MIN=3
+        // BW-MG: PCIe 4.0 x2 (3.6 GB/s) beside x8 (14.1 GB/s) is a gap of 3.92: scaled by default in this fork
+        // (kLinkScaleMin=2.0; upstream 4.0 left it unscaled), and from STRATA_SPLIT_LINK_MIN=3 either way
         const std::vector<double> x2x8 = link_miss_scale({3.6, 14.1});
-        CHECK(x2x8[0] == 1.0 && x2x8[1] == 1.0);
+        CHECK(x2x8[0] == 1.0 && x2x8[1] > 3.9 && x2x8[1] < 3.93);
         const std::vector<double> x2x8s = link_miss_scale({14.1, 3.6}, 3.0);
         CHECK(x2x8s[0] == 1.0 && x2x8s[1] > 3.9 && x2x8s[1] < 3.93);
         // the variable's text: unset / empty / not a number / below 1 keep the default
@@ -166,8 +173,9 @@ int main() {
     // room"; above it K=47, which loaded with 28 slots.
     {
         const int64_t MiB = 1 << 20;
-        CHECK(link_miss_scale({10.6, 2.9})[1] == 1.0);   // gap 3.66: unscaled, K=45 is the faster
+        CHECK(link_miss_scale({10.6, 2.9})[1] > 3.6 && link_miss_scale({10.6, 2.9})[1] < 3.7);  // gap 3.66: scaled in this fork (2.0 step), K=47 is the faster
         CHECK(link_miss_scale({12.6, 2.9})[1] > 4.0);    // gap 4.34: scaled, K=47 is the faster
+        CHECK(link_miss_scale({10.6, 2.9}, 4.0)[1] == 1.0);  // upstream step: unscaled, K=45 (the OOM case this block guards)
         // CUDA1's room before its session carve, planned as the cache step will size it: 7578 MiB free, 5800 + 256 + 96
         // reserved, 1000 for the drafter and the head, DFlash2's drafter over that (112) and what it binds after the cache
         // (160 MiB in serve)
@@ -310,6 +318,21 @@ int main() {
         };
         CHECK(pick_by_experts_held(tight_pair) == 1);
         CHECK(pick_by_experts_held({}) == 0);
+        // sm86 fork near-tie band: K=23 holds 287 more pairs (1.4%) than K=29 but predicts 8% slower per
+        // window (measured on 2x RTX 3090, x16 + x4 riser). Exact ranking picks K=23; the 2% band treats
+        // them as tied on held and the window time decides -> K=29. STRATA_SPLIT_HOLD_PCT=0 restores exact.
+        const std::vector<ExpertsHeldCandidate> near_tie = {
+            {{23}, 20789, 900 * MiB, 12.7, 28.1},
+            {{29}, 20502, 900 * MiB, 12.7, 25.8},
+        };
+        CHECK(pick_by_experts_held(near_tie, kSplitHeadroomBytes, 0.0) == 0);   // exact: max held wins
+        CHECK(pick_by_experts_held(near_tie) == 1);                              // band: faster window wins
+        // outside the band the held gap still decides (5% fewer pairs is not a tie)
+        const std::vector<ExpertsHeldCandidate> far_pair = {
+            {{23}, 20789, 900 * MiB, 12.7, 28.1},
+            {{29}, 19750, 900 * MiB, 12.7, 25.8},
+        };
+        CHECK(pick_by_experts_held(far_pair) == 0);
     }
     if (failed == 0) std::printf("split_rules_test: ok\n");
     return failed ? 1 : 0;
